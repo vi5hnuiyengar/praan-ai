@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ routine_name }} — Praan AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:#0a0a0c;--bg-panel:#111116;--bg-card:#18181f;--text:#e8e6e1;--text-dim:#8a8780;
+            --accent:#c4956a;--accent-glow:rgba(196,149,106,0.2);--green:#7ba396;--green-glow:rgba(123,163,150,0.3);
+            --red:#c46a6a;--yellow:#c4b86a;
+            --font-display:'Cormorant Garamond',Georgia,serif;--font-body:'DM Sans',system-ui,sans-serif;--font-mono:'JetBrains Mono',monospace;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{background:var(--bg);color:var(--text);font-family:var(--font-body);min-height:100vh;overflow-x:hidden}
+
+        .topbar{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid #1a1a20;background:rgba(10,10,12,0.9);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+        .topbar a{color:var(--text-dim);text-decoration:none;font-size:14px;display:flex;align-items:center;gap:6px}
+        .topbar a:hover{color:var(--text)}
+        .topbar .routine-name{font-family:var(--font-display);font-size:20px;font-weight:600}
+        .topbar .session-timer{font-family:var(--font-mono);font-size:14px;color:var(--text-dim)}
+
+        .main{display:grid;grid-template-columns:1fr 360px;gap:0;min-height:calc(100vh - 57px)}
+        @media(max-width:900px){.main{grid-template-columns:1fr}}
+
+        .video-section{position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+        #videoElement{width:100%;max-height:calc(100vh - 57px);object-fit:cover;transform:scaleX(-1)}
+        #poseCanvas{position:absolute;top:0;left:0;width:100%;height:100%;transform:scaleX(-1);pointer-events:none}
+
+        .score-overlay{position:absolute;top:24px;left:24px;z-index:10;display:none}
+        .score-ring{width:90px;height:90px;position:relative}
+        .score-ring svg{transform:rotate(-90deg);width:90px;height:90px}
+        .score-ring .ring-bg{fill:none;stroke:#222;stroke-width:5}
+        .score-ring .ring-fill{fill:none;stroke:var(--green);stroke-width:5;stroke-linecap:round;stroke-dasharray:251;stroke-dashoffset:251;transition:stroke-dashoffset 0.5s ease,stroke 0.3s}
+        .score-ring .score-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:var(--font-mono);font-size:22px;font-weight:700}
+        .score-label{text-align:center;margin-top:6px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim)}
+
+        .coach-bubble{position:absolute;bottom:24px;left:24px;right:24px;background:rgba(17,17,22,0.92);backdrop-filter:blur(16px);border:1px solid #2a2a32;border-radius:16px;padding:16px 20px;font-size:15px;line-height:1.5;z-index:10;opacity:0;transform:translateY(8px);transition:all 0.4s ease}
+        .coach-bubble.show{opacity:1;transform:translateY(0)}
+        .coach-bubble .speaker{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent);margin-bottom:4px;display:flex;align-items:center;gap:6px}
+        .coach-bubble .speaker .pulse{width:6px;height:6px;background:var(--accent);border-radius:50%;animation:pulse 1.5s ease-in-out infinite}
+        @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.8)}}
+
+        .overlay{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);text-align:center;padding:40px;transition:opacity 0.5s ease}
+        .overlay.hidden{opacity:0;pointer-events:none}
+        .overlay h2{font-family:var(--font-display);font-size:clamp(28px,5vw,40px);font-weight:400;margin-bottom:12px}
+        .overlay h2 em{color:var(--accent);font-style:italic}
+        .overlay p{color:var(--text-dim);font-size:15px;max-width:460px;line-height:1.6;margin-bottom:24px}
+        .btn-start{background:var(--accent);color:var(--bg);border:none;padding:14px 36px;border-radius:12px;font-family:var(--font-body);font-size:15px;font-weight:600;cursor:pointer;transition:all 0.2s}
+        .btn-start:hover{transform:translateY(-1px);box-shadow:0 4px 24px var(--accent-glow)}
+
+        .calib-status{background:var(--bg-card);border:1px solid #222228;border-radius:14px;padding:20px 28px;margin-top:16px;text-align:left;width:100%;max-width:420px}
+        .calib-item{display:flex;align-items:center;gap:12px;padding:8px 0;font-size:14px}
+        .calib-dot{width:10px;height:10px;border-radius:50%;background:#333;flex-shrink:0;transition:background 0.3s}
+        .calib-dot.ok{background:var(--green);box-shadow:0 0 8px var(--green-glow)}
+        .calib-dot.warn{background:var(--yellow)}
+        .calib-dot.bad{background:var(--red)}
+
+        .instruction-overlay{position:absolute;inset:0;z-index:40;background:rgba(10,10,12,0.92);backdrop-filter:blur(12px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;text-align:center;opacity:0;pointer-events:none;transition:all 0.5s ease}
+        .instruction-overlay.show{opacity:1;pointer-events:auto}
+        .instr-pose-num{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+        .instr-pose-name{font-family:var(--font-display);font-size:clamp(32px,5vw,48px);font-weight:600;margin-bottom:4px}
+        .instr-pose-english{color:var(--text-dim);font-size:16px;margin-bottom:28px}
+        .instr-steps{text-align:left;max-width:500px;width:100%;background:rgba(24,24,31,0.8);border:1px solid #222228;border-radius:14px;padding:20px 24px;margin-bottom:24px;max-height:300px;overflow-y:auto}
+        .instr-step{display:flex;gap:12px;padding:8px 0;font-size:14px;line-height:1.5;color:var(--text-dim);transition:color 0.3s}
+        .instr-step.active{color:var(--text)}
+        .instr-step.spoken{color:var(--green)}
+        .instr-step .step-num{width:24px;height:24px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:1.5px solid #333;transition:all 0.3s}
+        .instr-step.active .step-num{border-color:var(--accent);color:var(--accent);background:rgba(196,149,106,0.1)}
+        .instr-step.spoken .step-num{border-color:var(--green);color:var(--green);background:rgba(123,163,150,0.1)}
+        .instr-ready{font-size:13px;color:var(--text-dim)}
+
+        .side-panel{background:var(--bg-panel);border-left:1px solid #1a1a20;padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:24px}
+        @media(max-width:900px){.side-panel{border-left:none;border-top:1px solid #1a1a20}}
+        .panel-section h3{font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);margin-bottom:14px}
+        .current-pose{background:var(--bg-card);border-radius:14px;padding:20px;border:1px solid #222228}
+        .pose-name{font-family:var(--font-display);font-size:28px;font-weight:600;margin-bottom:2px}
+        .pose-english{color:var(--text-dim);font-size:14px;margin-bottom:14px}
+        .pose-timer-bar{width:100%;height:4px;background:#222;border-radius:4px;overflow:hidden;margin-bottom:14px}
+        .pose-timer-fill{height:100%;background:var(--accent);border-radius:4px;transition:width 0.3s linear;width:0%}
+        .pose-cues{list-style:none;display:flex;flex-direction:column;gap:8px}
+        .pose-cues li{font-size:13px;color:var(--text-dim);padding-left:16px;position:relative;line-height:1.4}
+        .pose-cues li::before{content:'';position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:0.5}
+        .pose-sequence{display:flex;flex-direction:column;gap:6px}
+        .seq-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:14px;transition:all 0.3s}
+        .seq-item.active{background:rgba(196,149,106,0.1);color:var(--accent)}
+        .seq-item.done{color:var(--green)}
+        .seq-item.upcoming{color:var(--text-dim)}
+        .seq-dot{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0;border:1.5px solid #333}
+        .seq-item.active .seq-dot{border-color:var(--accent);color:var(--accent);background:rgba(196,149,106,0.1)}
+        .seq-item.done .seq-dot{border-color:var(--green);color:var(--green);background:rgba(123,163,150,0.1)}
+        .seq-name-block{display:flex;flex-direction:column}
+        .seq-english-name{font-size:11px;color:var(--text-dim)}
+        .seq-score{margin-left:auto;font-family:var(--font-mono);font-size:12px}
+        .controls{display:flex;gap:10px;margin-top:auto}
+        .btn{flex:1;padding:12px;border-radius:10px;border:1px solid #2a2a32;background:var(--bg-card);color:var(--text);font-family:var(--font-body);font-size:13px;font-weight:500;cursor:pointer;transition:all 0.2s}
+        .btn:hover{background:#1e1e26}
+
+        .session-complete{display:none;position:fixed;inset:0;z-index:200;background:rgba(10,10,12,0.95);backdrop-filter:blur(20px);justify-content:center;align-items:center}
+        .session-complete.show{display:flex}
+        .complete-card{background:var(--bg-card);border:1px solid #222228;border-radius:20px;padding:40px;max-width:480px;width:90%;text-align:center}
+        .complete-card h2{font-family:var(--font-display);font-size:36px;font-weight:400;margin-bottom:8px}
+        .complete-card .tagline{color:var(--text-dim);margin-bottom:32px}
+        .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:28px}
+        .stat-box{background:var(--bg-panel);border-radius:12px;padding:16px}
+        .stat-box .stat-val{font-family:var(--font-mono);font-size:28px;font-weight:700;color:var(--accent)}
+        .stat-box .stat-label{font-size:12px;color:var(--text-dim);margin-top:4px}
+        .pose-scores-list{text-align:left;margin-bottom:24px}
+        .pose-scores-list h4{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);margin-bottom:10px}
+        .ps-item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #1a1a20;font-size:14px}
+        .ps-item:last-child{border-bottom:none}
+        .ps-item .ps-score{font-family:var(--font-mono);font-weight:600}
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="/">← Back</a>
+        <span class="routine-name">{{ routine_name }}</span>
+        <span class="session-timer" id="sessionTimer">00:00</span>
+    </div>
+    <div class="main">
+        <div class="video-section">
+            <!-- Phase 1: Camera Permission -->
+            <div class="overlay" id="startOverlay">
+                <h2>Ready to <em>practice</em>?</h2>
+                <p>We'll use your camera to detect your poses and give real-time feedback. Nothing is recorded — all processing happens on your device.</p>
+                <button class="btn-start" id="startBtn">Turn On Camera →</button>
+            </div>
+
+            <!-- Phase 2: Calibration -->
+            <div class="overlay hidden" id="calibOverlay">
+                <h2>Let's get you <em>set up</em></h2>
+                <p>Stand about 6-8 feet from your camera. Place it at waist height. We need to see you head to toe.</p>
+                <div style="position:relative;width:120px;height:200px;margin:16px auto 12px;">
+                    <svg viewBox="0 0 120 200" width="120" height="200" style="opacity:0.25;">
+                        <circle cx="60" cy="22" r="14" fill="var(--accent)"/>
+                        <line x1="60" y1="36" x2="60" y2="110" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="60" y1="55" x2="30" y2="85" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="60" y1="55" x2="90" y2="85" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="60" y1="110" x2="38" y2="175" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="60" y1="110" x2="82" y2="175" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+                    <div style="position:absolute;inset:0;border:2px dashed rgba(196,149,106,0.2);border-radius:12px;"></div>
+                </div>
+                <div style="font-size:11px;color:var(--text-dim);margin-bottom:16px;letter-spacing:1px;">STAND LIKE THIS IN FRAME</div>
+                <div class="calib-status">
+                    <div class="calib-item"><span class="calib-dot" id="calibBody"></span><span id="calibBodyText">Waiting for camera...</span></div>
+                    <div class="calib-item"><span class="calib-dot" id="calibDist"></span><span id="calibDistText">Checking distance...</span></div>
+                    <div class="calib-item"><span class="calib-dot" id="calibStable"></span><span id="calibStableText">Hold still...</span></div>
+                </div>
+            </div>
+
+            <!-- Phase 3: Pose instructions -->
+            <div class="instruction-overlay" id="instrOverlay">
+                <div class="instr-pose-num" id="instrPoseNum">Pose 1 of 5</div>
+                <div class="instr-pose-name" id="instrPoseName">—</div>
+                <div class="instr-pose-english" id="instrPoseEnglish">—</div>
+                <div class="instr-steps" id="instrSteps"></div>
+                <div class="instr-ready" id="instrReady"></div>
+            </div>
+
+            <video id="videoElement" autoplay playsinline></video>
+            <canvas id="poseCanvas"></canvas>
+
+            <div class="score-overlay" id="scoreOverlay">
+                <div class="score-ring">
+                    <svg viewBox="0 0 90 90"><circle class="ring-bg" cx="45" cy="45" r="40"/><circle class="ring-fill" id="scoreRing" cx="45" cy="45" r="40"/></svg>
+                    <div class="score-text" id="scoreText">0%</div>
+                </div>
+                <div class="score-label">Accuracy</div>
+            </div>
+
+            <div class="coach-bubble" id="coachBubble">
+                <div class="speaker"><span class="pulse"></span> PRAAN COACH</div>
+                <div id="coachText">Get ready...</div>
+            </div>
+        </div>
+
+        <div class="side-panel">
+            <div class="panel-section">
+                <h3>Current Pose</h3>
+                <div class="current-pose">
+                    <div class="pose-name" id="currentPoseName">—</div>
+                    <div class="pose-english" id="currentPoseEnglish">Waiting to start</div>
+                    <div class="pose-timer-bar"><div class="pose-timer-fill" id="poseTimerFill"></div></div>
+                    <ul class="pose-cues" id="poseCues"></ul>
+                </div>
+            </div>
+            <div class="panel-section">
+                <h3>Sequence</h3>
+                <div class="pose-sequence" id="poseSequence">
+                    {% for pose in poses %}
+                    <div class="seq-item upcoming" data-index="{{ loop.index0 }}">
+                        <span class="seq-dot">{{ loop.index }}</span>
+                        <span class="seq-name-block"><span>{{ pose.name }}</span><span class="seq-english-name">{{ pose.english }}</span></span>
+                        <span class="seq-score"></span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="controls">
+                <button class="btn" id="skipBtn" disabled>Skip Pose</button>
+                <button class="btn" id="endBtn">End Session</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Session Complete -->
+    <div class="session-complete" id="sessionComplete">
+        <div class="complete-card">
+            <h2>Namaste 🙏</h2>
+            <p class="tagline">Session complete. Here's how you did.</p>
+            <div class="stats-grid">
+                <div class="stat-box"><div class="stat-val" id="finalAccuracy">—</div><div class="stat-label">Avg Accuracy</div></div>
+                <div class="stat-box"><div class="stat-val" id="finalTime">—</div><div class="stat-label">Duration</div></div>
+                <div class="stat-box"><div class="stat-val" id="finalPoses">—</div><div class="stat-label">Poses Done</div></div>
+                <div class="stat-box"><div class="stat-val" id="finalRoutine">—</div><div class="stat-label">Routine</div></div>
+            </div>
+            <div class="pose-scores-list"><h4>Pose Breakdown</h4><div id="poseScoresList"></div></div>
+            <a href="/" class="btn-start" style="display:inline-block;text-decoration:none;">Back to Home</a>
+        </div>
+    </div>
+
+    <!-- MediaPipe -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+
+    <script>
+    // ════════════════════════════════════════════
+    // DATA
+    // ════════════════════════════════════════════
+    const POSES = {{ poses | tojson }};
+    const ROUTINE_NAME = "{{ routine_name }}";
+
+    // ════════════════════════════════════════════
+    // STATE
+    // ════════════════════════════════════════════
+    let currentPhase = 'start';
+    let currentPoseIndex = 0;
+    let poseStartTime = null;
+    let sessionStartTime = null;
+    let sessionRunning = false;
+    let currentAccuracy = 0;
+    let poseScores = [];
+    let accumulatedScores = [];
+    let lastSpokenCue = "";
+    let lastCueTime = 0;
+    let calibReady = false;
+    let stableFrames = 0;
+    let lastLandmarks = null;
+
+    // ════════════════════════════════════════════
+    // DOM
+    // ════════════════════════════════════════════
+    const video = document.getElementById('videoElement');
+    const canvas = document.getElementById('poseCanvas');
+    const ctx = canvas.getContext('2d');
+    const startOverlay = document.getElementById('startOverlay');
+    const calibOverlay = document.getElementById('calibOverlay');
+    const scoreOverlay = document.getElementById('scoreOverlay');
+    const scoreRing = document.getElementById('scoreRing');
+    const scoreText = document.getElementById('scoreText');
+    const coachBubble = document.getElementById('coachBubble');
+    const coachText = document.getElementById('coachText');
+    const currentPoseName = document.getElementById('currentPoseName');
+    const currentPoseEnglish = document.getElementById('currentPoseEnglish');
+    const poseTimerFill = document.getElementById('poseTimerFill');
+    const poseCues = document.getElementById('poseCues');
+    const sessionTimer = document.getElementById('sessionTimer');
+
+    // ════════════════════════════════════════════
+    // AUDIO FEEDBACK (Web Audio API — no files needed)
+    // ════════════════════════════════════════════
+    let audioCtx = null;
+    function ensureAudioCtx() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, duration, type, vol) {
+        ensureAudioCtx();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playChime() {
+        playTone(523, 0.15, 'sine', 0.1);
+        setTimeout(() => playTone(659, 0.15, 'sine', 0.1), 100);
+        setTimeout(() => playTone(784, 0.25, 'sine', 0.08), 200);
+    }
+
+    function playSuccess() {
+        playTone(523, 0.12, 'sine', 0.1);
+        setTimeout(() => playTone(659, 0.12, 'sine', 0.1), 80);
+        setTimeout(() => playTone(784, 0.12, 'sine', 0.1), 160);
+        setTimeout(() => playTone(1047, 0.4, 'sine', 0.08), 240);
+    }
+
+    // ════════════════════════════════════════════
+    // VOICE — Pre-recorded audio with browser TTS fallback
+    // ════════════════════════════════════════════
+    const audioFileCache = {};
+
+    function tryPlayAudio(key) {
+        return new Promise((resolve) => {
+            if (!key || audioFileCache[key] === false) { resolve(false); return; }
+            const audio = new Audio('/static/audio/' + key + '.mp3');
+            audio.volume = 0.85;
+            audio.onended = () => resolve(true);
+            audio.onerror = () => { audioFileCache[key] = false; resolve(false); };
+            audio.play().catch(() => { audioFileCache[key] = false; resolve(false); });
+        });
+    }
+
+    function findAudioKey(text) {
+        const t = text.toLowerCase().trim().replace(/[.!?,]+$/g, '');
+
+        // Exact/contains matches for corrections
+        const corrections = {
+            'bend your left knee more': 'bend_left_knee',
+            'bend your right knee more': 'bend_right_knee',
+            'straighten your left knee': 'straighten_left_knee',
+            'straighten your right knee': 'straighten_right_knee',
+            'raise your left arm higher': 'raise_left_arm',
+            'raise your right arm higher': 'raise_right_arm',
+            'lower your left arm': 'lower_left_arm',
+            'lower your right arm': 'lower_right_arm',
+            'bend your left arm': 'bend_left_arm',
+            'bend your right arm': 'bend_right_arm',
+            'extend your left arm': 'extend_left_arm',
+            'extend your right arm': 'extend_right_arm',
+            'bend more at your left hip': 'bend_left_hip',
+            'bend more at your right hip': 'bend_right_hip',
+            'open your left hip': 'open_left_hip',
+            'open your right hip': 'open_right_hip',
+        };
+        for (const [phrase, key] of Object.entries(corrections)) {
+            if (t.includes(phrase)) return key;
+        }
+
+        // Session flow
+        if (t.includes('step back so i can see')) return 'step_back_full_body';
+        if (t === 'get into position') return 'get_into_position';
+        if (t === 'well done! next pose' || t === 'well done! next pose') return 'well_done_next';
+        if (t === 'session complete. namaste' || t.includes('session complete')) return 'session_complete';
+        if (t.includes('perfect position')) return 'calib_ready';
+        if (t.includes('i can see you')) return 'calib_intro';
+
+        // Hold countdown: "Great! Hold for X seconds..."
+        const holdMatch = t.match(/hold for (\d+) second/);
+        if (holdMatch) {
+            const n = holdMatch[1];
+            return 'hold_' + n;
+        }
+
+        // Pose name announcements: match the english name spoken before each pose
+        // The app says: pose.english + "."  e.g. "Prayer Pose."
+        const poseMap = {
+            'prayer pose': 'pose_prayer_pose',
+            'raised arms pose': 'pose_raised_arms_pose',
+            'standing forward fold': 'pose_standing_forward_fold',
+            'lunge pose (right side)': 'pose_lunge_pose_right_side',
+            'lunge pose (left side)': 'pose_lunge_pose_left_side',
+            'plank pose': 'pose_plank_pose',
+            'eight-limbed pose': 'pose_eight_limbed_pose',
+            'eight limbed pose': 'pose_eight_limbed_pose',
+            'cobra pose': 'pose_cobra_pose',
+            'downward-facing dog': 'pose_downward_facing_dog',
+            'downward facing dog': 'pose_downward_facing_dog',
+            'tree pose (right side)': 'pose_tree_pose_right_side',
+            'tree pose (left side)': 'pose_tree_pose_left_side',
+            'extended triangle pose (right side)': 'pose_extended_triangle_pose_right_side',
+            'extended triangle pose (left side)': 'pose_extended_triangle_pose_left_side',
+            'warrior ii (right side)': 'pose_warrior_ii_right_side',
+            'warrior ii (left side)': 'pose_warrior_ii_left_side',
+            'pyramid pose (right side)': 'pose_pyramid_pose_right_side',
+            'pyramid pose (left side)': 'pose_pyramid_pose_left_side',
+            'low lunge (right side)': 'pose_low_lunge_right_side',
+            'low lunge (left side)': 'pose_low_lunge_left_side',
+            'half lord of the fishes (right side)': 'pose_half_lord_of_the_fishes_right_side',
+            'half lord of the fishes (left side)': 'pose_half_lord_of_the_fishes_left_side',
+            'cat-cow stretch': 'pose_cat_cow_stretch',
+            'cat cow stretch': 'pose_cat_cow_stretch',
+            'chair pose': 'pose_chair_pose',
+            'seated forward fold': 'pose_seated_forward_fold',
+            'corpse pose': 'pose_corpse_pose',
+        };
+        for (const [phrase, key] of Object.entries(poseMap)) {
+            if (t.includes(phrase)) return key;
+        }
+
+        // Cues (read during instruction phase)
+        const cueMap = {
+            'feet together, palms at heart': 'cue_feet_together_palms_at_heart',
+            'spine tall, shoulders relaxed': 'cue_spine_tall_shoulders_relaxed',
+            'breathe deeply': 'cue_breathe_deeply',
+            'arms high overhead': 'cue_arms_high_overhead',
+            'reach arms high overhead': 'cue_arms_high_overhead',
+            'gentle arch back': 'cue_gentle_arch_back',
+            'gaze up': 'cue_gaze_up',
+            'fold from the hips': 'cue_fold_from_the_hips',
+            'fold forward from the hips': 'cue_fold_from_the_hips',
+            'head hangs heavy': 'cue_head_hangs_heavy',
+            'bend knees if needed': 'cue_bend_knees_if_needed',
+            'slight bend in knees is fine': 'cue_bend_knees_if_needed',
+            'straight line from head to heels': 'cue_straight_line_head_to_heels',
+            'core engaged': 'cue_core_engaged',
+            'hands under shoulders': 'cue_hands_under_shoulders',
+            'knees, chest, chin down': 'cue_knees_chest_chin_down',
+            'hips stay lifted': 'cue_hips_stay_lifted',
+            'elbows close to body': 'cue_elbows_close_to_body',
+            'lift chest gently': 'cue_lift_chest_gently',
+            'shoulders back and down': 'cue_shoulders_back_and_down',
+            "don't crunch lower back": 'cue_dont_crunch_lower_back',
+            'inverted v shape': 'cue_inverted_v_shape',
+            'hips high, heels reaching down': 'cue_hips_high_heels_reaching_down',
+            'head hangs relaxed': 'cue_head_hangs_relaxed',
+            'root through standing foot': 'cue_root_through_standing_foot',
+            'root through left foot': 'cue_root_through_left_foot',
+            'root through right foot': 'cue_root_through_right_foot',
+            'foot on thigh or calf, never knee': 'cue_foot_on_thigh_or_calf',
+            'foot on inner thigh or calf, never knee': 'cue_foot_on_thigh_or_calf',
+            'steady gaze forward': 'cue_steady_gaze_forward',
+            'steady gaze on a fixed point': 'cue_steady_gaze_forward',
+            'wide stance, side stretch': 'cue_wide_stance_foot_turned_out',
+            'side stretch, hand on shin': 'cue_side_stretch_hand_on_shin',
+            'top arm reaches to ceiling': 'cue_top_arm_to_ceiling',
+            'top arm to ceiling': 'cue_top_arm_to_ceiling',
+            'wide stance, front knee bent': 'cue_wide_stance_front_knee_bent',
+            'arms extended at shoulder height': 'cue_arms_at_shoulder_height',
+            'arms at shoulder height': 'cue_arms_at_shoulder_height',
+            'gaze over front hand': 'cue_gaze_over_front_hand',
+            'front leg forward, hips squared': 'cue_front_leg_forward_hips_squared',
+            'fold over front leg': 'cue_fold_over_front_leg',
+            'both legs straight': 'cue_both_legs_straight',
+            'back knee down, front knee at 90': 'cue_back_knee_down_front_at_90',
+            'arms overhead, chest lifted': 'cue_arms_overhead_chest_lifted',
+            'hips pressing forward': 'cue_hips_pressing_forward',
+            'twist toward front side': 'cue_twist_toward_front_side',
+            'spine tall before twisting': 'cue_spine_tall_before_twisting',
+            'breathe into the twist': 'cue_breathe_into_the_twist',
+            'inhale: belly drops, chest lifts': 'cue_inhale_belly_drops',
+            'exhale: spine rounds, chin tucks': 'cue_exhale_spine_rounds',
+            'flow with breath': 'cue_flow_with_breath',
+            'sit back as if into a chair': 'cue_sit_back_as_if_into_chair',
+            'weight in heels': 'cue_weight_in_heels',
+            'weight in your heels': 'cue_weight_in_heels',
+            'arms strong overhead': 'cue_arms_strong_overhead',
+            'fold from hips, reach for feet': 'cue_fold_from_hips_reach',
+            'relax deeper with each breath': 'cue_relax_deeper_each_breath',
+            'lie flat, arms and legs relaxed': 'cue_lie_flat_relax',
+            'close your eyes': 'cue_close_your_eyes',
+            'let go of all effort': 'cue_let_go_of_all_effort',
+            'front knee bent to 90 degrees': 'cue_front_knee_90',
+            'back leg straight and strong': 'cue_both_legs_straight',
+            'both arms reaching high': 'cue_arms_overhead_chest_lifted',
+        };
+        for (const [phrase, key] of Object.entries(cueMap)) {
+            if (t.includes(phrase)) return key;
+        }
+
+        return null;
+    }
+
+    function speak(text) {
+        // Try pre-recorded audio first
+        const key = findAudioKey(text);
+        if (key) {
+            return tryPlayAudio(key).then(played => {
+                if (played) return;
+                return speakTTS(text);
+            });
+        }
+        return speakTTS(text);
+    }
+
+    function speakTTS(text) {
+        return new Promise((resolve) => {
+            if (!('speechSynthesis' in window)) { resolve(); return; }
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.rate = 0.88;
+            u.pitch = 1.0;
+            u.volume = 0.85;
+            const voices = window.speechSynthesis.getVoices();
+            const preferred = voices.find(v =>
+                v.name.includes('Samantha') ||
+                v.name.includes('Google UK English Female') ||
+                v.name.includes('Karen') ||
+                v.name.includes('Female')
+            );
+            if (preferred) u.voice = preferred;
+            u.onend = resolve;
+            u.onerror = resolve;
+            window.speechSynthesis.speak(u);
+        });
+    }
+
+    function coachSay(text, alsoSpeak) {
+        if (alsoSpeak === undefined) alsoSpeak = true;
+        coachText.textContent = text;
+        coachBubble.classList.add('show');
+        if (alsoSpeak && text !== lastSpokenCue) {
+            const now = Date.now();
+            if (now - lastCueTime > 3000) {
+                speak(text);
+                lastSpokenCue = text;
+                lastCueTime = now;
+            }
+        }
+        clearTimeout(coachBubble._hideTimeout);
+        coachBubble._hideTimeout = setTimeout(() => coachBubble.classList.remove('show'), 6000);
+    }
+
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    // ════════════════════════════════════════════
+    // ANGLE MATH
+    // ════════════════════════════════════════════
+    function calcAngle(a, b, c) {
+        const radians = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+        let angle = Math.abs(radians * 180.0 / Math.PI);
+        if (angle > 180) angle = 360 - angle;
+        return angle;
+    }
+
+    const LM = {
+        NOSE: 0, LEFT_SHOULDER: 11, RIGHT_SHOULDER: 12,
+        LEFT_ELBOW: 13, RIGHT_ELBOW: 14, LEFT_WRIST: 15, RIGHT_WRIST: 16,
+        LEFT_HIP: 23, RIGHT_HIP: 24, LEFT_KNEE: 25, RIGHT_KNEE: 26,
+        LEFT_ANKLE: 27, RIGHT_ANKLE: 28
+    };
+
+    function getJointAngles(landmarks) {
+        return {
+            left_shoulder: calcAngle(landmarks[LM.LEFT_HIP], landmarks[LM.LEFT_SHOULDER], landmarks[LM.LEFT_ELBOW]),
+            right_shoulder: calcAngle(landmarks[LM.RIGHT_HIP], landmarks[LM.RIGHT_SHOULDER], landmarks[LM.RIGHT_ELBOW]),
+            left_elbow: calcAngle(landmarks[LM.LEFT_SHOULDER], landmarks[LM.LEFT_ELBOW], landmarks[LM.LEFT_WRIST]),
+            right_elbow: calcAngle(landmarks[LM.RIGHT_SHOULDER], landmarks[LM.RIGHT_ELBOW], landmarks[LM.RIGHT_WRIST]),
+            left_hip: calcAngle(landmarks[LM.LEFT_SHOULDER], landmarks[LM.LEFT_HIP], landmarks[LM.LEFT_KNEE]),
+            right_hip: calcAngle(landmarks[LM.RIGHT_SHOULDER], landmarks[LM.RIGHT_HIP], landmarks[LM.RIGHT_KNEE]),
+            left_knee: calcAngle(landmarks[LM.LEFT_HIP], landmarks[LM.LEFT_KNEE], landmarks[LM.LEFT_ANKLE]),
+            right_knee: calcAngle(landmarks[LM.RIGHT_HIP], landmarks[LM.RIGHT_KNEE], landmarks[LM.RIGHT_ANKLE])
+        };
+    }
+
+    function scorePose(userAngles, targetAngles) {
+        if (!targetAngles || Object.keys(targetAngles).length === 0) return 100;
+        let total = 0, count = 0;
+        for (const [joint, range] of Object.entries(targetAngles)) {
+            if (userAngles[joint] !== undefined) {
+                const mid = (range.min + range.max) / 2;
+                const tolerance = (range.max - range.min) / 2;
+                const diff = Math.abs(userAngles[joint] - mid);
+                let s;
+                if (diff <= tolerance) s = 100;
+                else if (diff <= tolerance + 15) s = 100 - ((diff - tolerance) / 15) * 30;
+                else if (diff <= tolerance + 30) s = 70 - ((diff - tolerance - 15) / 15) * 30;
+                else s = Math.max(0, 40 - (diff - tolerance - 30));
+                total += s; count++;
+            }
+        }
+        return count > 0 ? Math.round(total / count) : 0;
+    }
+
+    function generateFeedback(userAngles, targetAngles) {
+        if (!targetAngles) return null;
+        let worstJoint = null, worstDiff = 0;
+        for (const [joint, range] of Object.entries(targetAngles)) {
+            if (userAngles[joint] !== undefined) {
+                const diff = Math.abs(userAngles[joint] - (range.min + range.max) / 2);
+                if (diff > worstDiff) { worstDiff = diff; worstJoint = joint; }
+            }
+        }
+        if (!worstJoint || worstDiff < 20) return null;
+        const angle = userAngles[worstJoint];
+        const mid = (targetAngles[worstJoint].min + targetAngles[worstJoint].max) / 2;
+        const needMore = angle < mid;
+        const fb = {
+            'left_knee': needMore ? 'Bend your left knee more' : 'Straighten your left knee a bit',
+            'right_knee': needMore ? 'Bend your right knee more' : 'Straighten your right knee a bit',
+            'left_elbow': needMore ? 'Bend your left arm more' : 'Extend your left arm straighter',
+            'right_elbow': needMore ? 'Bend your right arm more' : 'Extend your right arm straighter',
+            'left_shoulder': needMore ? 'Raise your left arm higher' : 'Lower your left arm slightly',
+            'right_shoulder': needMore ? 'Raise your right arm higher' : 'Lower your right arm slightly',
+            'left_hip': needMore ? 'Bend more at your left hip' : 'Open your left hip more',
+            'right_hip': needMore ? 'Bend more at your right hip' : 'Open your right hip more'
+        };
+        return fb[worstJoint] || null;
+    }
+
+    // ════════════════════════════════════════════
+    // CALIBRATION
+    // ════════════════════════════════════════════
+    function checkCalibration(landmarks) {
+        const keyPoints = [LM.NOSE, LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER, LM.LEFT_HIP, LM.RIGHT_HIP, LM.LEFT_KNEE, LM.RIGHT_KNEE, LM.LEFT_ANKLE, LM.RIGHT_ANKLE];
+        const visibleCount = keyPoints.filter(i => landmarks[i].visibility > 0.5).length;
+        const bodyOk = visibleCount >= 7;
+
+        const calibBody = document.getElementById('calibBody');
+        const calibBodyText = document.getElementById('calibBodyText');
+        if (bodyOk) {
+            calibBody.className = 'calib-dot ok';
+            calibBodyText.textContent = '✓ Full body is visible';
+        } else {
+            calibBody.className = 'calib-dot bad';
+            const missing = [];
+            if (landmarks[LM.LEFT_ANKLE].visibility < 0.5 || landmarks[LM.RIGHT_ANKLE].visibility < 0.5) missing.push('feet');
+            if (landmarks[LM.NOSE].visibility < 0.5) missing.push('head');
+            calibBodyText.textContent = missing.length > 0
+                ? `Step back — I can't see your ${missing.join(' and ')}`
+                : 'Step back so I can see your full body';
+        }
+
+        const noseY = landmarks[LM.NOSE].y;
+        const ankleY = Math.max(landmarks[LM.LEFT_ANKLE].y, landmarks[LM.RIGHT_ANKLE].y);
+        const bodyHeight = ankleY - noseY;
+        const distOk = bodyHeight > 0.4 && bodyHeight < 0.88;
+
+        const calibDist = document.getElementById('calibDist');
+        const calibDistText = document.getElementById('calibDistText');
+        if (!bodyOk) {
+            calibDist.className = 'calib-dot bad';
+            calibDistText.textContent = 'Need to see full body first...';
+        } else if (bodyHeight <= 0.4) {
+            calibDist.className = 'calib-dot warn';
+            calibDistText.textContent = 'Step closer to the camera';
+        } else if (bodyHeight >= 0.88) {
+            calibDist.className = 'calib-dot warn';
+            calibDistText.textContent = 'Step back a few steps — you\'re too close';
+        } else {
+            calibDist.className = 'calib-dot ok';
+            calibDistText.textContent = '✓ Great distance from camera';
+        }
+
+        let isStable = false;
+        if (lastLandmarks && bodyOk && distOk) {
+            let totalMove = 0;
+            for (const i of keyPoints) {
+                totalMove += Math.abs(landmarks[i].x - lastLandmarks[i].x) + Math.abs(landmarks[i].y - lastLandmarks[i].y);
+            }
+            if (totalMove < 0.15) stableFrames++;
+            else stableFrames = Math.max(0, stableFrames - 2);
+            isStable = stableFrames > 15;
+        }
+        lastLandmarks = landmarks.map(l => ({x: l.x, y: l.y}));
+
+        const calibStable = document.getElementById('calibStable');
+        const calibStableText = document.getElementById('calibStableText');
+        if (isStable) {
+            calibStable.className = 'calib-dot ok';
+            calibStableText.textContent = '✓ Holding steady — looking great!';
+        } else if (bodyOk && distOk) {
+            calibStable.className = 'calib-dot warn';
+            calibStableText.textContent = 'Hold still for a moment...';
+        } else {
+            calibStable.className = 'calib-dot bad';
+            calibStableText.textContent = 'Fix the above first...';
+        }
+
+        // Auto-start when ready
+        if (bodyOk && distOk && isStable && !calibReady) {
+            calibReady = true;
+            playChime();
+            speak("Perfect position! Let's begin now.").then(async () => {
+                for (let c = 3; c >= 1; c--) {
+                    calibStableText.textContent = 'Starting in ' + c + '...';
+                    await sleep(800);
+                }
+                calibOverlay.classList.add('hidden');
+                startSession();
+            });
+        }
+    }
+
+    // ════════════════════════════════════════════
+    // INSTRUCTION PHASE (shorter — voice reads cues only)
+    // ════════════════════════════════════════════
+    async function showPoseInstructions(poseIndex) {
+        currentPhase = 'instructing';
+        const pose = POSES[poseIndex];
+
+        document.getElementById('instrPoseNum').textContent = 'Pose ' + (poseIndex + 1) + ' of ' + POSES.length;
+        document.getElementById('instrPoseName').textContent = pose.name;
+        document.getElementById('instrPoseEnglish').textContent = pose.english;
+        document.getElementById('instrReady').textContent = '';
+
+        const voiceCues = pose.cues || (pose.setup_instructions ? pose.setup_instructions.slice(0, 3) : []);
+        const visualSteps = pose.setup_instructions || pose.cues || [];
+
+        const instrSteps = document.getElementById('instrSteps');
+        instrSteps.innerHTML = visualSteps.map((s, i) =>
+            '<div class="instr-step" id="instrStep' + i + '"><span class="step-num">' + (i+1) + '</span><span>' + s + '</span></div>'
+        ).join('');
+
+        document.getElementById('instrOverlay').classList.add('show');
+        scoreOverlay.style.display = 'none';
+
+        // Quick announce: name + key cues
+        await speak(pose.english + '.');
+        await sleep(300);
+
+        for (let i = 0; i < voiceCues.length; i++) {
+            const el = document.getElementById('instrStep' + i);
+            if (el) el.classList.add('active');
+            await speak(voiceCues[i]);
+            await sleep(200);
+            if (el) { el.classList.remove('active'); el.classList.add('spoken'); }
+        }
+        for (let i = voiceCues.length; i < visualSteps.length; i++) {
+            const el = document.getElementById('instrStep' + i);
+            if (el) el.classList.add('spoken');
+        }
+
+        document.getElementById('instrReady').textContent = 'Get into position...';
+        await speak('Get into position.');
+        await sleep(600);
+
+        for (let c = 3; c >= 1; c--) {
+            document.getElementById('instrReady').textContent = 'Starting in ' + c + '...';
+            await sleep(700);
+        }
+
+        document.getElementById('instrOverlay').classList.remove('show');
+        scoreOverlay.style.display = 'block';
+        currentPhase = 'practicing';
+        loadPoseTracking(poseIndex);
+    }
+
+    // ════════════════════════════════════════════
+    // MEDIAPIPE
+    // ════════════════════════════════════════════
+    const mpPose = new Pose({
+        locateFile: (file) => 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/' + file
+    });
+    mpPose.setOptions({
+        modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false,
+        minDetectionConfidence: 0.5, minTrackingConfidence: 0.5
+    });
+    mpPose.onResults(onPoseResults);
+
+    function onPoseResults(results) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (!results.poseLandmarks) {
+            if (currentPhase === 'calibrating') {
+                document.getElementById('calibBody').className = 'calib-dot bad';
+                document.getElementById('calibBodyText').textContent = 'No person detected — step into frame';
+            } else if (currentPhase === 'practicing') {
+                coachSay('Step back so I can see your full body', false);
+            }
+            return;
+        }
+
+        drawConnectors(ctx, results.poseLandmarks, POSE_CONNECTIONS, {color:'rgba(196,149,106,0.5)', lineWidth:2});
+        drawLandmarks(ctx, results.poseLandmarks, {color:'rgba(196,149,106,0.8)', fillColor:'rgba(196,149,106,0.3)', lineWidth:1, radius:4});
+
+        if (currentPhase === 'calibrating') {
+            checkCalibration(results.poseLandmarks);
+        } else if (currentPhase === 'practicing') {
+            processPoseFrame(results.poseLandmarks);
+        }
+    }
+
+    // ════════════════════════════════════════════
+    // POSE TRACKING
+    // ════════════════════════════════════════════
+    function processPoseFrame(landmarks) {
+        const userAngles = getJointAngles(landmarks);
+        const targetPose = POSES[currentPoseIndex];
+        const score = scorePose(userAngles, targetPose.angles);
+        currentAccuracy = score;
+        updateScoreRing(score);
+        accumulatedScores.push(score);
+
+        if (score < 70) {
+            const fb = generateFeedback(userAngles, targetPose.angles);
+            if (fb) coachSay(fb);
+        }
+
+        // Hold timer with countdown
+        if (score >= 55) {
+            if (!poseStartTime) {
+                poseStartTime = Date.now();
+                if (score >= 75) playChime();
+            }
+            const held = (Date.now() - poseStartTime) / 1000;
+            const remaining = Math.ceil(targetPose.hold_seconds - held);
+            const pct = Math.min(100, (held / targetPose.hold_seconds) * 100);
+            poseTimerFill.style.width = pct + '%';
+
+            if (score >= 75 && remaining > 0) {
+                coachSay('Great! Hold for ' + remaining + ' second' + (remaining !== 1 ? 's' : '') + '...', false);
+            }
+
+            if (held >= targetPose.hold_seconds) {
+                playSuccess();
+                completePose();
+            }
+        } else {
+            if (poseStartTime && (Date.now() - poseStartTime) > 2000) {
+                poseStartTime = null;
+                poseTimerFill.style.width = '0%';
+            }
+        }
+    }
+
+    function updateScoreRing(score) {
+        const offset = 251 - (score / 100) * 251;
+        scoreRing.style.strokeDashoffset = offset;
+        if (score >= 80) { scoreRing.style.stroke = 'var(--green)'; scoreText.style.color = 'var(--green)'; }
+        else if (score >= 50) { scoreRing.style.stroke = 'var(--yellow)'; scoreText.style.color = 'var(--yellow)'; }
+        else { scoreRing.style.stroke = 'var(--red)'; scoreText.style.color = 'var(--red)'; }
+        scoreText.textContent = score + '%';
+    }
+
+    // ════════════════════════════════════════════
+    // FLOW
+    // ════════════════════════════════════════════
+    function loadPoseTracking(index) {
+        const p = POSES[index];
+        currentPoseName.textContent = p.name;
+        currentPoseEnglish.textContent = p.english + ' · Hold ' + p.hold_seconds + 's';
+        poseCues.innerHTML = (p.cues || []).map(c => '<li>' + c + '</li>').join('');
+        poseTimerFill.style.width = '0%';
+        poseStartTime = null;
+        accumulatedScores = [];
+
+        document.querySelectorAll('.seq-item').forEach((el, i) => {
+            el.classList.remove('active','done','upcoming');
+            if (i < index) el.classList.add('done');
+            else if (i === index) el.classList.add('active');
+            else el.classList.add('upcoming');
+        });
+    }
+
+    function completePose() {
+        currentPhase = 'instructing';
+        const avgScore = accumulatedScores.length > 0
+            ? Math.round(accumulatedScores.reduce((a,b) => a+b, 0) / accumulatedScores.length) : 0;
+
+        poseScores.push({ name: POSES[currentPoseIndex].name, english: POSES[currentPoseIndex].english, score: avgScore });
+
+        const seqItem = document.querySelector('.seq-item[data-index="' + currentPoseIndex + '"]');
+        if (seqItem) {
+            const scoreEl = seqItem.querySelector('.seq-score');
+            scoreEl.textContent = avgScore + '%';
+            scoreEl.style.color = avgScore >= 80 ? 'var(--green)' : avgScore >= 50 ? 'var(--yellow)' : 'var(--red)';
+        }
+
+        currentPoseIndex++;
+        if (currentPoseIndex < POSES.length) {
+            speak('Well done! Next pose.').then(() => {
+                setTimeout(() => showPoseInstructions(currentPoseIndex), 500);
+            });
+        } else {
+            endSession();
+        }
+    }
+
+    // ════════════════════════════════════════════
+    // SESSION
+    // ════════════════════════════════════════════
+    function startSession() {
+        sessionStartTime = Date.now();
+        sessionRunning = true;
+        document.getElementById('skipBtn').disabled = false;
+
+        setInterval(() => {
+            if (!sessionRunning) return;
+            const e = Math.floor((Date.now() - sessionStartTime) / 1000);
+            sessionTimer.textContent = String(Math.floor(e/60)).padStart(2,'0') + ':' + String(e%60).padStart(2,'0');
+        }, 1000);
+
+        showPoseInstructions(0);
+    }
+
+    function endSession() {
+        sessionRunning = false;
+        currentPhase = 'done';
+        const duration = Math.floor((Date.now() - sessionStartTime) / 1000);
+        const avg = poseScores.length > 0 ? Math.round(poseScores.reduce((a,b) => a + b.score, 0) / poseScores.length) : 0;
+
+        document.getElementById('finalAccuracy').textContent = avg + '%';
+        document.getElementById('finalTime').textContent = Math.floor(duration/60) + 'm ' + (duration%60) + 's';
+        document.getElementById('finalPoses').textContent = poseScores.length + '/' + POSES.length;
+        document.getElementById('finalRoutine').textContent = ROUTINE_NAME;
+
+        document.getElementById('poseScoresList').innerHTML = poseScores.map(p =>
+            '<div class="ps-item"><span>' + p.name + ' <span style="color:var(--text-dim);font-size:12px">' + p.english + '</span></span>' +
+            '<span class="ps-score" style="color:' + (p.score >= 80 ? 'var(--green)' : p.score >= 50 ? 'var(--yellow)' : 'var(--red)') + '">' + p.score + '%</span></div>'
+        ).join('');
+
+        document.getElementById('sessionComplete').classList.add('show');
+        speak('Session complete. Namaste.');
+
+        fetch('/api/save_session', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                type: 'yoga', routine_name: ROUTINE_NAME, duration_seconds: duration,
+                poses_completed: poseScores.length, total_poses: POSES.length,
+                average_accuracy: avg, pose_scores: poseScores
+            })
+        });
+    }
+
+    // ════════════════════════════════════════════
+    // EVENTS
+    // ════════════════════════════════════════════
+    document.getElementById('startBtn').addEventListener('click', async () => {
+        ensureAudioCtx(); // Unlock audio on user gesture
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }
+            });
+            video.srcObject = stream;
+            await video.play();
+
+            const camera = new Camera(video, {
+                onFrame: async () => { await mpPose.send({ image: video }); },
+                width: 1280, height: 720
+            });
+            camera.start();
+
+            startOverlay.classList.add('hidden');
+            calibOverlay.classList.remove('hidden');
+            currentPhase = 'calibrating';
+
+            speak("I can see you. Stand so I can see your full body, head to feet.");
+        } catch (err) {
+            alert('Camera access is required. Please allow camera access and refresh.');
+            console.error(err);
+        }
+    });
+
+    document.getElementById('skipBtn').addEventListener('click', () => {
+        if (!sessionRunning) return;
+        currentPhase = 'instructing';
+        poseScores.push({ name: POSES[currentPoseIndex].name, english: POSES[currentPoseIndex].english, score: 0 });
+        currentPoseIndex++;
+        if (currentPoseIndex < POSES.length) showPoseInstructions(currentPoseIndex);
+        else endSession();
+    });
+
+    document.getElementById('endBtn').addEventListener('click', () => {
+        if (sessionRunning) endSession();
+        else window.location.href = '/';
+    });
+
+    // Preload voices
+    if ('speechSynthesis' in window) {
+        speechSynthesis.getVoices();
+        speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+    }
+    </script>
+</body>
+</html>

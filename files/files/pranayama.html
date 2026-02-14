@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ exercise.name }} — Praan AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0c;
+            --bg-card: #131318;
+            --text: #e8e6e1;
+            --text-dim: #8a8780;
+            --accent: #7ba396;
+            --accent-glow: rgba(123, 163, 150, 0.2);
+            --accent-warm: #c4956a;
+            --font-display: 'Cormorant Garamond', Georgia, serif;
+            --font-body: 'DM Sans', system-ui, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font-body);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* ── Top Bar ── */
+        .topbar {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            border-bottom: 1px solid #1a1a20;
+        }
+        .topbar a {
+            color: var(--text-dim);
+            text-decoration: none;
+            font-size: 14px;
+            transition: color 0.2s;
+        }
+        .topbar a:hover { color: var(--text); }
+        .topbar .title {
+            font-family: var(--font-display);
+            font-size: 20px;
+            font-weight: 600;
+        }
+        .topbar .timer {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            color: var(--text-dim);
+        }
+
+        /* ── Main Content ── */
+        .content {
+            max-width: 560px;
+            width: 100%;
+            padding: 48px 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 36px;
+            flex: 1;
+        }
+
+        .exercise-header {
+            text-align: center;
+        }
+        .exercise-header .sanskrit-name {
+            font-family: var(--font-display);
+            font-size: 48px;
+            font-weight: 400;
+            margin-bottom: 4px;
+        }
+        .exercise-header .english-name {
+            color: var(--text-dim);
+            font-size: 16px;
+        }
+
+        /* ── Breathing Circle ── */
+        .breath-container {
+            position: relative;
+            width: 260px;
+            height: 260px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .breath-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 2px solid #222;
+        }
+        .breath-ring-progress {
+            position: absolute;
+            inset: 0;
+        }
+        .breath-ring-progress svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+        .breath-ring-progress .ring-bg {
+            fill: none;
+            stroke: #1a1a20;
+            stroke-width: 3;
+        }
+        .breath-ring-progress .ring-fill {
+            fill: none;
+            stroke: var(--accent);
+            stroke-width: 3;
+            stroke-linecap: round;
+            stroke-dasharray: 785;
+            stroke-dashoffset: 785;
+            transition: stroke-dashoffset 0.3s linear;
+        }
+        .breath-orb {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--accent) 0%, rgba(123, 163, 150, 0.1) 70%, transparent 100%);
+            opacity: 0.6;
+            transition: all 0.5s ease;
+        }
+        .breath-orb.inhale {
+            width: 180px;
+            height: 180px;
+            opacity: 0.9;
+        }
+        .breath-orb.exhale {
+            width: 80px;
+            height: 80px;
+            opacity: 0.4;
+        }
+        .breath-orb.hold {
+            opacity: 0.7;
+            box-shadow: 0 0 40px var(--accent-glow);
+        }
+
+        .breath-label {
+            position: absolute;
+            bottom: -36px;
+            font-family: var(--font-display);
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: 2px;
+        }
+
+        /* ── Stats Row ── */
+        .stats-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            width: 100%;
+        }
+        .stat {
+            background: var(--bg-card);
+            border: 1px solid #1e1e24;
+            border-radius: 14px;
+            padding: 18px;
+            text-align: center;
+        }
+        .stat .val {
+            font-family: var(--font-mono);
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        .stat .label {
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+
+        /* ── Instructions ── */
+        .instructions {
+            background: var(--bg-card);
+            border: 1px solid #1e1e24;
+            border-radius: 14px;
+            padding: 22px;
+            width: 100%;
+        }
+        .instructions h3 {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+        }
+        .instructions ol {
+            list-style: none;
+            counter-reset: inst;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .instructions li {
+            counter-increment: inst;
+            font-size: 14px;
+            color: var(--text-dim);
+            line-height: 1.5;
+            padding-left: 28px;
+            position: relative;
+        }
+        .instructions li::before {
+            content: counter(inst);
+            position: absolute;
+            left: 0;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: rgba(123, 163, 150, 0.1);
+            color: var(--accent);
+            font-size: 11px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ── Controls ── */
+        .controls {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+        }
+        .btn {
+            flex: 1;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid #2a2a32;
+            background: var(--bg-card);
+            color: var(--text);
+            font-family: var(--font-body);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn:hover { background: #1e1e26; }
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--bg);
+            font-weight: 600;
+        }
+        .btn-primary:hover {
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* ── Session Complete ── */
+        .complete-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(10, 10, 12, 0.95);
+            backdrop-filter: blur(20px);
+            justify-content: center;
+            align-items: center;
+        }
+        .complete-overlay.show { display: flex; }
+        .complete-card {
+            background: var(--bg-card);
+            border: 1px solid #222228;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 420px;
+            width: 90%;
+            text-align: center;
+        }
+        .complete-card h2 {
+            font-family: var(--font-display);
+            font-size: 36px;
+            font-weight: 400;
+            margin-bottom: 8px;
+        }
+        .complete-card p {
+            color: var(--text-dim);
+            margin-bottom: 28px;
+        }
+        .complete-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="/">← Back</a>
+        <span class="title">{{ exercise.name }}</span>
+        <span class="timer" id="totalTimer">00:00</span>
+    </div>
+
+    <div class="content">
+        <div class="exercise-header">
+            <div class="sanskrit-name">{{ exercise.sanskrit }}</div>
+            <div class="english-name">{{ exercise.english }}</div>
+        </div>
+
+        <div class="breath-container">
+            <div class="breath-ring"></div>
+            <div class="breath-ring-progress">
+                <svg viewBox="0 0 260 260">
+                    <circle class="ring-bg" cx="130" cy="130" r="125"/>
+                    <circle class="ring-fill" id="progressRing" cx="130" cy="130" r="125"/>
+                </svg>
+            </div>
+            <div class="breath-orb" id="breathOrb"></div>
+            <div class="breath-label" id="breathLabel">Ready</div>
+        </div>
+
+        <div class="stats-row">
+            <div class="stat">
+                <div class="val" id="roundCount">0</div>
+                <div class="label">Round</div>
+            </div>
+            <div class="stat">
+                <div class="val" id="setCount">0</div>
+                <div class="label">Set</div>
+            </div>
+            <div class="stat">
+                <div class="val" id="totalRounds">{{ exercise.default_rounds }}</div>
+                <div class="label">Target</div>
+            </div>
+        </div>
+
+        <div class="instructions">
+            <h3>How to Practice</h3>
+            <ol>
+                {% for step in exercise.instructions %}
+                <li>{{ step }}</li>
+                {% endfor %}
+            </ol>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="endBtn">End</button>
+            <button class="btn-primary btn" id="startBtn">Begin Practice →</button>
+        </div>
+    </div>
+
+    <!-- Complete Overlay -->
+    <div class="complete-overlay" id="completeOverlay">
+        <div class="complete-card">
+            <h2>🙏 Complete</h2>
+            <p>{{ exercise.name }} practice finished.</p>
+            <div class="complete-stats">
+                <div class="stat">
+                    <div class="val" id="finalRounds">0</div>
+                    <div class="label">Total Rounds</div>
+                </div>
+                <div class="stat">
+                    <div class="val" id="finalSets">0</div>
+                    <div class="label">Sets</div>
+                </div>
+                <div class="stat">
+                    <div class="val" id="finalDuration">0:00</div>
+                    <div class="label">Duration</div>
+                </div>
+                <div class="stat">
+                    <div class="val">{{ exercise.name }}</div>
+                    <div class="label">Exercise</div>
+                </div>
+            </div>
+            <a href="/" class="btn-primary btn" style="display:inline-block;text-decoration:none;width:auto;padding:14px 36px;">Back to Home</a>
+        </div>
+    </div>
+
+    <script>
+    // ════════════════════════════════════════════
+    // EXERCISE CONFIG
+    // ════════════════════════════════════════════
+    const CONFIG = {{ exercise | tojson }};
+    const EXERCISE_NAME = CONFIG.name;
+    const ROUNDS = CONFIG.default_rounds;
+    const SETS = CONFIG.sets;
+    const INHALE = CONFIG.inhale_seconds;
+    const EXHALE = CONFIG.exhale_seconds;
+    const HOLD = CONFIG.hold_seconds || 0;
+    const REST = CONFIG.rest_between_sets;
+
+    // ════════════════════════════════════════════
+    // STATE
+    // ════════════════════════════════════════════
+    let running = false;
+    let currentRound = 0;
+    let currentSet = 0;
+    let phase = 'idle'; // idle, inhale, hold, exhale, rest
+    let startTime = null;
+    let timerInterval = null;
+    let aborted = false;
+
+    // DOM
+    const orb = document.getElementById('breathOrb');
+    const label = document.getElementById('breathLabel');
+    const roundEl = document.getElementById('roundCount');
+    const setEl = document.getElementById('setCount');
+    const progressRing = document.getElementById('progressRing');
+    const startBtn = document.getElementById('startBtn');
+    const endBtn = document.getElementById('endBtn');
+    const totalTimer = document.getElementById('totalTimer');
+
+    // ════════════════════════════════════════════
+    // VOICE
+    // ════════════════════════════════════════════
+    function speak(text) {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.rate = 0.9;
+            u.pitch = 1.0;
+            u.volume = 0.8;
+            window.speechSynthesis.speak(u);
+        }
+    }
+
+    // ════════════════════════════════════════════
+    // PROGRESS RING
+    // ════════════════════════════════════════════
+    const circumference = 2 * Math.PI * 125;
+    function setProgress(pct) {
+        const offset = circumference - (pct / 100) * circumference;
+        progressRing.style.strokeDashoffset = offset;
+    }
+
+    // ════════════════════════════════════════════
+    // SLEEP UTILITY
+    // ════════════════════════════════════════════
+    function sleep(ms) {
+        return new Promise(resolve => {
+            const id = setTimeout(resolve, ms);
+            // Store so we can check abort
+            sleep._id = id;
+        });
+    }
+
+    // ════════════════════════════════════════════
+    // BREATHING CYCLE
+    // ════════════════════════════════════════════
+    async function runBreathCycle() {
+        if (aborted) return;
+
+        // INHALE
+        phase = 'inhale';
+        orb.className = 'breath-orb inhale';
+        label.textContent = 'Inhale';
+        label.style.color = 'var(--accent)';
+        speak('In');
+        await sleep(INHALE * 1000);
+        if (aborted) return;
+
+        // HOLD (if applicable)
+        if (HOLD > 0) {
+            phase = 'hold';
+            orb.className = 'breath-orb hold';
+            label.textContent = 'Hold';
+            label.style.color = 'var(--accent-warm)';
+            speak('Hold');
+            await sleep(HOLD * 1000);
+            if (aborted) return;
+        }
+
+        // EXHALE
+        phase = 'exhale';
+        orb.className = 'breath-orb exhale';
+        label.textContent = 'Exhale';
+        label.style.color = 'var(--accent)';
+        speak('Out');
+        await sleep(EXHALE * 1000);
+        if (aborted) return;
+
+        // HOLD after exhale for Anulom-Vilom
+        if (HOLD > 0) {
+            phase = 'hold';
+            orb.className = 'breath-orb hold';
+            label.textContent = 'Hold';
+            speak('Hold');
+            await sleep(HOLD * 1000);
+            if (aborted) return;
+        }
+    }
+
+    async function runSet() {
+        currentSet++;
+        setEl.textContent = currentSet;
+        speak(`Set ${currentSet}. Begin.`);
+        await sleep(1500);
+
+        for (let r = 1; r <= ROUNDS; r++) {
+            if (aborted) return;
+            currentRound = r;
+            roundEl.textContent = r;
+            setProgress((r / ROUNDS) * 100);
+            await runBreathCycle();
+        }
+
+        if (aborted) return;
+
+        if (currentSet < SETS) {
+            // Rest between sets
+            phase = 'rest';
+            orb.className = 'breath-orb';
+            label.textContent = 'Rest';
+            label.style.color = 'var(--text-dim)';
+            speak(`Set ${currentSet} complete. Rest for ${REST} seconds.`);
+
+            for (let s = REST; s > 0; s--) {
+                if (aborted) return;
+                label.textContent = `Rest · ${s}s`;
+                await sleep(1000);
+            }
+        }
+    }
+
+    async function startPractice() {
+        running = true;
+        aborted = false;
+        startTime = Date.now();
+        startBtn.disabled = true;
+        startBtn.textContent = 'In Progress...';
+
+        // Timer
+        timerInterval = setInterval(() => {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const min = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const sec = (elapsed % 60).toString().padStart(2, '0');
+            totalTimer.textContent = `${min}:${sec}`;
+        }, 1000);
+
+        speak(`${EXERCISE_NAME}. ${SETS} sets of ${ROUNDS} rounds. Let's begin.`);
+        await sleep(3000);
+
+        for (let s = 0; s < SETS; s++) {
+            if (aborted) break;
+            await runSet();
+        }
+
+        if (!aborted) {
+            finishPractice();
+        }
+    }
+
+    function finishPractice() {
+        running = false;
+        clearInterval(timerInterval);
+
+        const duration = Math.floor((Date.now() - startTime) / 1000);
+        const min = Math.floor(duration / 60);
+        const sec = duration % 60;
+
+        document.getElementById('finalRounds').textContent = currentSet * ROUNDS;
+        document.getElementById('finalSets').textContent = currentSet;
+        document.getElementById('finalDuration').textContent = `${min}m ${sec}s`;
+
+        document.getElementById('completeOverlay').classList.add('show');
+        speak(`${EXERCISE_NAME} complete. Well done. Namaste.`);
+
+        // Save session
+        fetch('/api/save_session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                type: 'pranayama',
+                routine_name: EXERCISE_NAME,
+                duration_seconds: duration,
+                rounds_completed: currentSet * ROUNDS,
+                total_poses: SETS * ROUNDS
+            })
+        });
+    }
+
+    // ════════════════════════════════════════════
+    // EVENTS
+    // ════════════════════════════════════════════
+    startBtn.addEventListener('click', () => {
+        if (!running) startPractice();
+    });
+
+    endBtn.addEventListener('click', () => {
+        if (running) {
+            aborted = true;
+            finishPractice();
+        } else {
+            window.location.href = '/';
+        }
+    });
+
+    // Preload voices
+    if ('speechSynthesis' in window) {
+        speechSynthesis.getVoices();
+    }
+    </script>
+</body>
+</html>

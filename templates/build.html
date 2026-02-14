@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Build Your Routine — Praan AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root{--bg:#0a0a0c;--bg-card:#131318;--bg-card-hover:#1a1a22;--text:#e8e6e1;--text-dim:#8a8780;--accent:#c4956a;--accent-glow:rgba(196,149,106,.15);--green:#7ba396;--accent3:#b8a9d4;--border:#222228;--font-display:'Cormorant Garamond',Georgia,serif;--font-body:'DM Sans',system-ui,sans-serif}
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{background:var(--bg);color:var(--text);font-family:var(--font-body);min-height:100vh}
+        .topbar{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid #1a1a20;background:rgba(10,10,12,.9);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+        .topbar a{color:var(--text-dim);text-decoration:none;font-size:14px}
+        .topbar a:hover{color:var(--text)}
+        .topbar .title{font-family:var(--font-display);font-size:20px;font-weight:600}
+        .container{max-width:800px;margin:0 auto;padding:40px 24px 120px}
+        h1{font-family:var(--font-display);font-size:36px;font-weight:400;margin-bottom:6px}
+        .subtitle{color:var(--text-dim);font-size:15px;margin-bottom:32px;line-height:1.5}
+
+        .queue-section{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:32px;min-height:60px}
+        .queue-section h3{font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px}
+        .queue-empty{color:var(--text-dim);font-size:14px;font-style:italic}
+        .queue-items{display:flex;flex-wrap:wrap;gap:8px}
+        .queue-chip{display:inline-flex;align-items:center;gap:8px;background:rgba(196,149,106,.1);border:1px solid rgba(196,149,106,.2);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--accent)}
+        .queue-chip .num{width:20px;height:20px;border-radius:50%;background:rgba(196,149,106,.2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+        .queue-chip .remove{cursor:pointer;opacity:.6;transition:opacity .2s;font-size:16px}
+        .queue-chip .remove:hover{opacity:1}
+
+        .section-label{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+        .section-label .line{flex:1;height:1px;background:var(--border)}
+        .section-label span{font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);white-space:nowrap}
+
+        .pose-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:32px}
+
+        .pose-card{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:20px;transition:all .25s}
+        .pose-card:hover{background:var(--bg-card-hover);border-color:rgba(196,149,106,.2)}
+        .pose-card .pose-name{font-family:var(--font-display);font-size:22px;font-weight:600;margin-bottom:2px}
+        .pose-card .pose-english{font-size:13px;color:var(--accent);margin-bottom:8px}
+        .pose-card .pose-desc{font-size:13px;color:var(--text-dim);line-height:1.4;margin-bottom:12px}
+        .pose-card .pose-badge{display:inline-block;font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;padding:2px 8px;border-radius:4px;margin-bottom:10px}
+        .badge-beginner{color:var(--green);background:rgba(123,163,150,.12)}
+        .badge-intermediate{color:var(--accent);background:rgba(196,149,106,.12)}
+
+        .add-buttons{display:flex;gap:6px;margin-top:8px}
+        .add-btn{padding:8px 14px;border-radius:8px;border:1px solid #2a2a32;background:var(--bg);color:var(--text-dim);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;flex:1;text-align:center}
+        .add-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(196,149,106,.05)}
+        .add-btn.flash{background:rgba(196,149,106,.15);border-color:var(--accent);color:var(--accent)}
+        .lateral-tag{font-size:10px;color:var(--accent3);background:rgba(184,169,212,.1);padding:2px 6px;border-radius:4px;margin-left:6px}
+
+        .bottom-bar{position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,12,.95);backdrop-filter:blur(16px);border-top:1px solid #1a1a20;padding:16px 24px;display:flex;justify-content:center;z-index:100}
+        .btn-go{background:var(--accent);color:var(--bg);border:none;padding:14px 48px;border-radius:12px;font-family:var(--font-body);font-size:15px;font-weight:600;cursor:pointer;transition:all .2s}
+        .btn-go:hover{box-shadow:0 4px 24px var(--accent-glow);transform:translateY(-1px)}
+        .btn-go:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+
+        @media(max-width:600px){.pose-grid{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="/">← Back</a>
+        <span class="title">Build Your Routine</span>
+        <span></span>
+    </div>
+    <div class="container">
+        <h1>Choose your poses</h1>
+        <p class="subtitle">Tap to add poses to your routine. For poses marked with ↔ (bilateral), add both Left and Right sides for a balanced practice.</p>
+
+        <div class="queue-section">
+            <h3>Your Routine <span id="queueCount">(0 poses)</span></h3>
+            <div id="queueItems" class="queue-items">
+                <span class="queue-empty">Tap poses below to add them here...</span>
+            </div>
+        </div>
+
+        <div class="section-label"><div class="line"></div><span>Available Poses</span><div class="line"></div></div>
+        <div class="pose-grid">
+            {% for pid, pose in pose_library.items() %}
+            <div class="pose-card" data-id="{{ pid }}">
+                <div class="pose-name">{{ pose.name }}{% if pose.lateral %}<span class="lateral-tag">↔ bilateral</span>{% endif %}</div>
+                <div class="pose-english">{{ pose.english }}</div>
+                <div class="pose-desc">{{ pose.description }}</div>
+                <span class="pose-badge badge-{{ pose.difficulty }}">{{ pose.difficulty }}</span>
+
+                <div class="add-buttons">
+                    {% if pose.lateral %}
+                    <button class="add-btn" onclick="addPose('{{ pid }}_left', '{{ pose.english }} (Left)')">+ Left</button>
+                    <button class="add-btn" onclick="addPose('{{ pid }}_right', '{{ pose.english }} (Right)')">+ Right</button>
+                    <button class="add-btn" onclick="addPose('{{ pid }}_left', '{{ pose.english }} (Left)'); setTimeout(()=>addPose('{{ pid }}_right', '{{ pose.english }} (Right)'), 50)">+ Both</button>
+                    {% else %}
+                    <button class="add-btn" onclick="addPose('{{ pid }}', '{{ pose.english }}')">+ Add</button>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="bottom-bar">
+        <form action="/practice/custom" method="POST" id="routineForm">
+            <div id="hiddenInputs"></div>
+            <button type="submit" class="btn-go" id="goBtn" disabled>Select at least 3 poses</button>
+        </form>
+    </div>
+
+    <script>
+        let selectedPoses = []; // [{id, label}]
+
+        function addPose(poseId, label) {
+            selectedPoses.push({id: poseId, label: label});
+            updateQueue();
+        }
+
+        function removePose(index) {
+            selectedPoses.splice(index, 1);
+            updateQueue();
+        }
+
+        function updateQueue() {
+            const queueItems = document.getElementById('queueItems');
+            const queueCount = document.getElementById('queueCount');
+            const goBtn = document.getElementById('goBtn');
+            const hiddenInputs = document.getElementById('hiddenInputs');
+
+            queueCount.textContent = `(${selectedPoses.length} pose${selectedPoses.length !== 1 ? 's' : ''})`;
+
+            if (selectedPoses.length === 0) {
+                queueItems.innerHTML = '<span class="queue-empty">Tap poses below to add them here...</span>';
+                goBtn.disabled = true;
+                goBtn.textContent = 'Select at least 3 poses';
+            } else {
+                queueItems.innerHTML = selectedPoses.map((p, i) => `
+                    <span class="queue-chip">
+                        <span class="num">${i + 1}</span>
+                        ${p.label}
+                        <span class="remove" onclick="event.stopPropagation(); removePose(${i})">×</span>
+                    </span>
+                `).join('');
+
+                goBtn.disabled = selectedPoses.length < 3;
+                goBtn.textContent = selectedPoses.length < 3
+                    ? `Select ${3 - selectedPoses.length} more`
+                    : `Start Routine (${selectedPoses.length} poses) →`;
+            }
+
+            hiddenInputs.innerHTML = selectedPoses.map(p =>
+                `<input type="hidden" name="poses" value="${p.id}">`
+            ).join('');
+        }
+    </script>
+</body>
+</html>

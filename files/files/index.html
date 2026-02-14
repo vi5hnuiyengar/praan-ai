@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Praan AI — Intelligent Yoga Coaching</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0c; --bg-card: #131318; --bg-card-hover: #1a1a22;
+            --text: #e8e6e1; --text-dim: #8a8780;
+            --accent: #c4956a; --accent-glow: rgba(196,149,106,0.15);
+            --accent2: #7ba396; --accent3: #b8a9d4; --border: #222228;
+            --font-display: 'Cormorant Garamond', Georgia, serif;
+            --font-body: 'DM Sans', system-ui, sans-serif;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { background:var(--bg); color:var(--text); font-family:var(--font-body); min-height:100vh; }
+        .ambient { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+        .orb { position:absolute; border-radius:50%; filter:blur(100px); opacity:0.08; animation:float 20s ease-in-out infinite; }
+        .orb:nth-child(1) { width:600px;height:600px;background:var(--accent);top:-200px;right:-100px; }
+        .orb:nth-child(2) { width:500px;height:500px;background:var(--accent2);bottom:-200px;left:-100px;animation-delay:-7s; }
+        .orb:nth-child(3) { width:400px;height:400px;background:var(--accent3);top:40%;left:50%;animation-delay:-14s; }
+        @keyframes float { 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(30px,-30px) scale(1.05)} 66%{transform:translate(-20px,20px) scale(0.95)} }
+        @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+        .container { position:relative;z-index:1;max-width:900px;margin:0 auto;padding:40px 24px 80px; }
+        .header { text-align:center;margin-bottom:64px;padding-top:40px; }
+        .logo-mark { display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:24px;opacity:0;animation:fadeUp .8s ease forwards .2s; }
+        .logo-mark .dot { width:6px;height:6px;background:var(--accent);border-radius:50%; }
+        .header h1 { font-family:var(--font-display);font-weight:400;font-size:clamp(42px,7vw,72px);line-height:1.1;margin-bottom:16px;opacity:0;animation:fadeUp .8s ease forwards .4s; }
+        .header h1 em { font-style:italic;color:var(--accent); }
+        .header p { font-size:17px;color:var(--text-dim);max-width:500px;margin:0 auto;line-height:1.6;opacity:0;animation:fadeUp .8s ease forwards .6s; }
+
+        .section-label { display:flex;align-items:center;gap:12px;margin-bottom:24px;opacity:0;animation:fadeUp .8s ease forwards .7s; }
+        .section-label .line { flex:1;height:1px;background:var(--border); }
+        .section-label span { font-size:11px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:var(--text-dim);white-space:nowrap; }
+
+        .cards { display:grid;gap:16px;margin-bottom:56px; }
+        .cards.yoga-grid { grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); }
+        .cards.prana-grid { grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
+
+        .card { background:var(--bg-card);border:1px solid var(--border);border-radius:16px;padding:28px;text-decoration:none;color:var(--text);transition:all .3s ease;position:relative;overflow:hidden;opacity:0;animation:fadeUp .6s ease forwards; }
+        .card:nth-child(1){animation-delay:.8s} .card:nth-child(2){animation-delay:.9s} .card:nth-child(3){animation-delay:1s} .card:nth-child(4){animation-delay:1.1s}
+        .card:hover { background:var(--bg-card-hover);border-color:rgba(196,149,106,0.3);transform:translateY(-2px);box-shadow:0 8px 40px var(--accent-glow); }
+        .card::before { content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0;transition:opacity .3s; }
+        .card:hover::before { opacity:1; }
+
+        .card-badge { display:inline-block;font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:4px 10px;border-radius:6px;margin-bottom:14px; }
+        .badge-yoga { color:var(--accent);background:rgba(196,149,106,0.12); }
+        .badge-prana { color:var(--accent2);background:rgba(123,163,150,0.12); }
+        .badge-custom { color:var(--accent3);background:rgba(184,169,212,0.12); }
+
+        .card h3 { font-family:var(--font-display);font-size:26px;font-weight:600;margin-bottom:4px; }
+        .card .sanskrit { font-family:var(--font-display);font-style:italic;color:var(--text-dim);font-size:15px;margin-bottom:10px; }
+        .card p { font-size:14px;color:var(--text-dim);line-height:1.5;margin-bottom:16px; }
+        .card-meta { display:flex;gap:16px;font-size:12px;color:var(--text-dim); }
+        .card-meta span { display:flex;align-items:center;gap:5px; }
+        .card-arrow { position:absolute;top:28px;right:28px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(196,149,106,0.08);color:var(--accent);font-size:16px;transition:all .3s; }
+        .card:hover .card-arrow { background:rgba(196,149,106,0.2);transform:translate(2px,-2px); }
+
+        .pose-list { font-size:12px;color:var(--text-dim);margin-top:10px;line-height:1.6; }
+        .pose-list .pose-chip { display:inline-block;background:rgba(196,149,106,0.08);border-radius:6px;padding:2px 8px;margin:2px 2px;font-size:11px; }
+
+        .card-build { border-style:dashed;border-color:rgba(184,169,212,0.3); }
+        .card-build:hover { border-color:rgba(184,169,212,0.5);box-shadow:0 8px 40px rgba(184,169,212,0.1); }
+        .card-build .card-arrow { background:rgba(184,169,212,0.08);color:var(--accent3); }
+        .card-build:hover .card-arrow { background:rgba(184,169,212,0.2); }
+        .card-build::before { background:linear-gradient(90deg,transparent,var(--accent3),transparent); }
+
+        .footer { text-align:center;padding:40px 0;border-top:1px solid var(--border);opacity:0;animation:fadeUp .8s ease forwards 1.2s; }
+        .footer p { font-size:13px;color:var(--text-dim); }
+        .footer .tag { display:inline-block;margin-top:8px;font-size:11px;letter-spacing:1px;color:var(--accent);background:rgba(196,149,106,0.08);padding:4px 12px;border-radius:20px; }
+
+        @media (max-width:600px) { .container{padding:24px 16px 60px} .cards.yoga-grid,.cards.prana-grid{grid-template-columns:1fr} }
+    </style>
+</head>
+<body>
+    <div class="ambient"><div class="orb"></div><div class="orb"></div><div class="orb"></div></div>
+
+    <div class="container">
+        <header class="header">
+            <div class="logo-mark"><span class="dot"></span> PRAAN AI</div>
+            <h1>Your <em>intelligent</em><br>yoga companion</h1>
+            <p>Real-time pose detection, guided pranayama, and voice coaching — powered by AI, rooted in tradition.</p>
+        </header>
+
+        <!-- YOGA -->
+        <div class="section-label"><div class="line"></div><span>Yoga Practice</span><div class="line"></div></div>
+
+        <div class="cards yoga-grid">
+            <!-- Build Your Own -->
+            <a href="/build" class="card card-build">
+                <span class="card-arrow">+</span>
+                <div class="card-badge badge-custom">Custom</div>
+                <h3>Build Your Own Routine</h3>
+                <p>Pick from {{ pose_library|length }} poses to create a personalized practice. Perfect for any level.</p>
+                <div class="card-meta">
+                    <span>🧘 {{ pose_library|length }} poses available</span>
+                    <span>✨ Your pace</span>
+                </div>
+            </a>
+
+            <!-- Preset routines -->
+            {% for rid, routine in routines.items() %}
+            <a href="/practice/{{ rid }}" class="card">
+                <span class="card-arrow">→</span>
+                <div class="card-badge badge-yoga">{{ routine.level }}</div>
+                <h3>{{ routine.name }}</h3>
+                <p>{{ routine.description }}</p>
+                <div class="card-meta">
+                    <span>⏱ {{ routine.duration }}</span>
+                    <span>🧘 {{ routine.pose_ids|length }} poses</span>
+                </div>
+                <div class="pose-list">
+                    {% for pid in routine.pose_ids %}
+                    {% if pid in pose_library %}
+                    <span class="pose-chip">{{ pose_library[pid].english }}</span>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+
+        <!-- PRANAYAMA -->
+        <div class="section-label"><div class="line"></div><span>Pranayama</span><div class="line"></div></div>
+
+        <div class="cards prana-grid">
+            {% for eid, exercise in pranayama.items() %}
+            <a href="/pranayama/{{ eid }}" class="card">
+                <span class="card-arrow">→</span>
+                <div class="card-badge badge-prana">Breathwork</div>
+                <h3>{{ exercise.name }}</h3>
+                <div class="sanskrit">{{ exercise.sanskrit }} · {{ exercise.english }}</div>
+                <p>{{ exercise.description }}</p>
+                <div class="card-meta">
+                    <span>🔄 {{ exercise.sets }} sets × {{ exercise.default_rounds }} rounds</span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+
+        <footer class="footer">
+            <p>Built for the NSF I-Corps Propelus Program at Rutgers</p>
+            <span class="tag">PRAAN AI · 2025</span>
+        </footer>
+    </div>
+</body>
+</html>
